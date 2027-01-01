@@ -32,7 +32,7 @@ jobs:
           exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
           test -f "$app/$exe"
           file "$app/$exe"
-          xcrun lipo -verify_arch arm64 "$app/$exe"
+          xcrun lipo "$app/$exe" -verify_arch arm64
           mkdir -p "$RUNNER_TEMP/package/Payload" "$GITHUB_WORKSPACE/output"
           ditto "$app" "$RUNNER_TEMP/package/Payload/TriPulse.app"
           cd "$RUNNER_TEMP/package"
