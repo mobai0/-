@@ -1,0 +1,47 @@
+name: Build TriPulse unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'TriPulse/**'
+      - '.github/workflows/tripulse-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for hardware
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project TriPulse/TriPulse.xcodeproj -scheme TriPulse -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/TriPulseBuild" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+      - name: Verify and package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/TriPulseBuild/Build/Products/Release-iphoneos/TriPulse.app"
+          test -d "$app"
+          exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
+          test -f "$app/$exe"
+          file "$app/$exe"
+          xcrun lipo -verify_arch arm64 "$app/$exe"
+          mkdir -p "$RUNNER_TEMP/package/Payload" "$GITHUB_WORKSPACE/output"
+          ditto "$app" "$RUNNER_TEMP/package/Payload/TriPulse.app"
+          cd "$RUNNER_TEMP/package"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/output/TriPulse-v0.1-unsigned.ipa" Payload
+          /usr/bin/unzip -t "$GITHUB_WORKSPACE/output/TriPulse-v0.1-unsigned.ipa"
+          shasum -a 256 "$GITHUB_WORKSPACE/output/TriPulse-v0.1-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TriPulse-v0.1-unsigned-IPA
+          path: output/TriPulse-v0.1-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
